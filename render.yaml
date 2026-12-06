@@ -23,7 +23,7 @@ services:
         value: public, max-age=3600
       - path: /*.png
         name: Cache-Control
-        value: public, max-age=86400
+        value: public, max-age=300, must-revalidate
     routes:
       - type: rewrite
         source: /
