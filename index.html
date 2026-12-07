@@ -53,18 +53,29 @@
         <ol class="modal-steps">
           <li><span class="num">1</span><span>Join the Magma Discord if you haven't.</span></li>
           <li><span class="num">2</span><span>Chat in any channel or hop in voice to earn XP — ~100 messages gets you to Level 3.</span></li>
-          <li><span class="num">3</span><span>Once you're Level 3, run <code>/download</code> in the download channel. The bot DMs you your link.</span></li>
-          <li><span class="num">4</span><span>Check progress any time with <code>/rank</code> in the rank channel.</span></li>
+          <li><span class="num">3</span><span>Once you're Level 3, run <code>/download</code> in the download channel. The bot DMs you a 6-character code.</span></li>
+          <li><span class="num">4</span><span>Enter your code below. The download fires instantly.</span></li>
         </ol>
 
+        <div class="code-box">
+          <label for="code-input" class="code-label">Enter your code</label>
+          <div class="code-row">
+            <input id="code-input" type="text" maxlength="7"
+                   inputmode="latin" autocomplete="off" spellcheck="false"
+                   placeholder="ABCD2X" autocapitalize="characters">
+            <button id="verify-btn" class="modal-btn modal-btn--primary" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span class="verify-text">Verify</span>
+            </button>
+          </div>
+          <div id="code-status" class="code-status" aria-live="polite"></div>
+        </div>
+
         <div class="modal-actions">
-          <a class="modal-btn modal-btn--primary" href="https://discord.gg/f3wAyJkRXW" target="_blank" rel="noopener">
+          <a class="modal-btn modal-btn--ghost" href="https://discord.gg/f3wAyJkRXW" target="_blank" rel="noopener">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A19 19 0 0015.6 3l-.2.4a16 16 0 00-4.8 0L10.4 3a19 19 0 00-4.7 1.4A20 20 0 002.3 17a19 19 0 005.8 2.9l.4-.5c-.9-.3-1.7-.7-2.5-1.3l.6-.5a13.6 13.6 0 0010.8 0l.6.5a16 16 0 01-2.5 1.3l.4.5a19 19 0 005.8-2.9c.4-5-.6-9.4-2.3-12.6zM8.5 15c-1.2 0-2.2-1-2.2-2.4C6.3 11.2 7.2 10 8.5 10c1.2 0 2.2 1.1 2.2 2.5s-1 2.5-2.2 2.5zm7 0c-1.2 0-2.2-1-2.2-2.4 0-1.4 1-2.5 2.2-2.5 1.2 0 2.2 1.1 2.2 2.5s-1 2.5-2.2 2.5z"/></svg>
             Open Discord
           </a>
-          <button id="copy-cmd" class="modal-btn modal-btn--ghost" type="button">
-            <span class="copy-label">Copy <code>/download</code></span>
-          </button>
         </div>
       </div>
     </div>
