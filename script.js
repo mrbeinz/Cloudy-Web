@@ -2,10 +2,8 @@
 // Magma site — modal verify flow + real click counter + effects
 // ============================================================
 
-const OWNER = 'mrbeinz';
-const REPO  = 'Cloudy';
-
 // Public, free, atomic counter service — no auth, no backend.
+// Every call to /hit/<ns>/<key> atomically +1's and returns the new value.
 const COUNTER_NS  = 'cloudy-web-mrbeinz';
 const COUNTER_KEY = 'downloads';
 const COUNTER_GET = `https://abacus.jasoncameron.dev/get/${COUNTER_NS}/${COUNTER_KEY}`;
@@ -15,25 +13,6 @@ const cntEl  = document.getElementById('dl-count');
 const btn    = document.getElementById('download-btn');
 const modal  = document.getElementById('verify-modal');
 const copyBtn = document.getElementById('copy-cmd');
-
-// ------------------------------------------------------------
-// GitHub lifetime asset download count (real downloads from GH CDN)
-// ------------------------------------------------------------
-async function githubLifetimeCount() {
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${OWNER}/${REPO}/releases?per_page=100`,
-      { headers: { 'Accept': 'application/vnd.github+json' } }
-    );
-    if (!res.ok) return 0;
-    const releases = await res.json();
-    let total = 0;
-    for (const rel of releases) {
-      for (const a of (rel.assets || [])) total += (a.download_count || 0);
-    }
-    return total;
-  } catch (_) { return 0; }
-}
 
 // ------------------------------------------------------------
 // Abacus click counter (public free counter — atomic +1 per call)
@@ -57,11 +36,10 @@ async function abacusHit() {
 }
 
 // ------------------------------------------------------------
-// Page load: show max(abacus_clicks, github_downloads)
+// Page load: fetch the current click count and animate in
 // ------------------------------------------------------------
 async function init() {
-  const [abacus, github] = await Promise.all([abacusGet(), githubLifetimeCount()]);
-  const total = Math.max(abacus, github);
+  const total = await abacusGet();
   animateCount(cntEl, total);
 }
 
