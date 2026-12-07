@@ -1,33 +1,20 @@
 // ============================================================
-// Magma site — real click counter + button glow + cursor light
+// Magma site — modal verify flow + real click counter + effects
 // ============================================================
 
 const OWNER = 'mrbeinz';
 const REPO  = 'Cloudy';
 
-// Public, free, atomic counter service — no auth, no backend to run.
-// Every call to /hit/<ns>/<key> atomically +1's and returns the new value.
-// We also sum GitHub asset download_count as a "real downloads" floor,
-// so the shown number can never go DOWN even if the namespace is cleared.
+// Public, free, atomic counter service — no auth, no backend.
 const COUNTER_NS  = 'cloudy-web-mrbeinz';
 const COUNTER_KEY = 'downloads';
 const COUNTER_GET = `https://abacus.jasoncameron.dev/get/${COUNTER_NS}/${COUNTER_KEY}`;
 const COUNTER_HIT = `https://abacus.jasoncameron.dev/hit/${COUNTER_NS}/${COUNTER_KEY}`;
 
-const cntEl = document.getElementById('dl-count');
-const btn   = document.getElementById('download-btn');
-
-// ------------------------------------------------------------
-// Download URL note
-// ------------------------------------------------------------
-// The Download button href now points at magma-bot.onrender.com/download.
-// The bot runs Discord OAuth, checks the user's level in the server,
-// and redirects them to the latest GitHub release asset if they qualify
-// (or to a "you need Level 3" page if they don't).
-//
-// This file no longer resolves the GitHub release URL — the bot does
-// that server-side, which also means links can't go stale in the client.
-// ------------------------------------------------------------
+const cntEl  = document.getElementById('dl-count');
+const btn    = document.getElementById('download-btn');
+const modal  = document.getElementById('verify-modal');
+const copyBtn = document.getElementById('copy-cmd');
 
 // ------------------------------------------------------------
 // GitHub lifetime asset download count (real downloads from GH CDN)
@@ -79,24 +66,74 @@ async function init() {
 }
 
 // ------------------------------------------------------------
-// Button click: fire the counter, then let the browser navigate to the bot.
-// We DON'T preventDefault — the navigation to the gate proceeds as normal.
-// The counter increment is fire-and-forget (keepalive handles tab-leave).
-// We also optimistically bump the display so the user sees +1 immediately.
+// Modal — open/close + accessibility
+// ------------------------------------------------------------
+function openModal() {
+  if (!modal) return;
+  modal.classList.add('is-open');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  // Focus trap: first focusable
+  const first = modal.querySelector('.modal-btn, button, a[href]');
+  if (first) setTimeout(() => first.focus(), 100);
+}
+function closeModal() {
+  if (!modal) return;
+  modal.classList.remove('is-open');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  if (btn) btn.focus();
+}
+
+if (modal) {
+  modal.addEventListener('click', (e) => {
+    if (e.target.matches('[data-close], [data-close] *')) closeModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
+  });
+}
+
+// ------------------------------------------------------------
+// Download button: fire counter, open modal
 // ------------------------------------------------------------
 if (btn) {
   btn.addEventListener('click', () => {
-    // Optimistic UI bump
+    // Optimistic UI bump on the counter pill
     const current = parseCurrentCount(cntEl);
     if (current !== null) cntEl.textContent = fmt(current + 1);
 
-    // Fire real increment (promise-fire-and-forget; keepalive carries it)
+    // Fire real increment (fire-and-forget; keepalive carries it)
     abacusHit().then(newVal => {
       if (newVal != null) {
         const shown = parseCurrentCount(cntEl) || 0;
         if (newVal > shown) cntEl.textContent = fmt(newVal);
       }
     });
+
+    // Open the verify-to-download modal
+    openModal();
+  });
+}
+
+// ------------------------------------------------------------
+// Copy-command button
+// ------------------------------------------------------------
+if (copyBtn) {
+  const label = copyBtn.querySelector('.copy-label');
+  const originalHTML = label ? label.innerHTML : '';
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('/download');
+      copyBtn.classList.add('copied');
+      if (label) label.textContent = '✓ Copied — paste in Discord';
+      setTimeout(() => {
+        copyBtn.classList.remove('copied');
+        if (label) label.innerHTML = originalHTML;
+      }, 2200);
+    } catch (_) {
+      if (label) label.textContent = 'Copy failed — type /download';
+    }
   });
 }
 
