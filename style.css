@@ -613,12 +613,13 @@ body::before {
 
 /* Slot row */
 .code-slots {
-  display: flex;
+  display: flex !important;
   justify-content: center;
   align-items: center;
   gap: 8px;
   margin-bottom: 18px;
-  flex-wrap: nowrap;
+  flex-wrap: nowrap !important;
+  white-space: nowrap;
 }
 
 .code-sep {
@@ -630,11 +631,17 @@ body::before {
 }
 
 .code-slot {
-  width: 42px; height: 54px;
+  width: 44px !important;
+  height: 56px !important;
+  min-width: 44px;
+  max-width: 44px;
+  flex: 0 0 44px;
   padding: 0;
+  margin: 0;
   font-family: 'SF Mono', Monaco, Consolas, monospace;
   font-size: 24px;
   font-weight: 700;
+  line-height: 1;
   text-align: center;
   text-transform: uppercase;
   color: #FFE4B8;
@@ -643,10 +650,13 @@ body::before {
   border-radius: 10px;
   outline: none;
   caret-color: #FF8A1A;
-  transition: all 0.2s var(--ease);
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease),
+              box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
   box-shadow: inset 0 1px 0 rgba(255, 180, 120, 0.04);
   -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
+  box-sizing: border-box;
 }
 
 /* Kill browser autofill white-background override */
