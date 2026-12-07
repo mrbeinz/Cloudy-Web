@@ -1,5 +1,5 @@
 // ============================================================
-// Cloudy site — real download counter + button + cursor light
+// Magma site — real click counter + button glow + cursor light
 // ============================================================
 
 const OWNER = 'mrbeinz';
@@ -8,7 +8,7 @@ const REPO  = 'Cloudy';
 // Public, free, atomic counter service — no auth, no backend to run.
 // Every call to /hit/<ns>/<key> atomically +1's and returns the new value.
 // We also sum GitHub asset download_count as a "real downloads" floor,
-// so the shown number can never go DOWN even if we clear the namespace.
+// so the shown number can never go DOWN even if the namespace is cleared.
 const COUNTER_NS  = 'cloudy-web-mrbeinz';
 const COUNTER_KEY = 'downloads';
 const COUNTER_GET = `https://abacus.jasoncameron.dev/get/${COUNTER_NS}/${COUNTER_KEY}`;
@@ -18,22 +18,16 @@ const cntEl = document.getElementById('dl-count');
 const btn   = document.getElementById('download-btn');
 
 // ------------------------------------------------------------
-// Resolve the current download URL from GitHub releases
+// Download URL note
 // ------------------------------------------------------------
-async function resolveDownloadUrl() {
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`,
-      { headers: { 'Accept': 'application/vnd.github+json' } }
-    );
-    if (!res.ok) return null;
-    const j = await res.json();
-    const zip = (j.assets || []).find(a => /\.zip$/i.test(a.name));
-    const exe = (j.assets || []).find(a => /\.exe$/i.test(a.name));
-    const chosen = zip || exe;
-    return chosen ? chosen.browser_download_url : null;
-  } catch (_) { return null; }
-}
+// The Download button href now points at magma-bot.onrender.com/download.
+// The bot runs Discord OAuth, checks the user's level in the server,
+// and redirects them to the latest GitHub release asset if they qualify
+// (or to a "you need Level 3" page if they don't).
+//
+// This file no longer resolves the GitHub release URL — the bot does
+// that server-side, which also means links can't go stale in the client.
+// ------------------------------------------------------------
 
 // ------------------------------------------------------------
 // GitHub lifetime asset download count (real downloads from GH CDN)
@@ -76,22 +70,17 @@ async function abacusHit() {
 }
 
 // ------------------------------------------------------------
-// Page load: resolve URL + show the higher of (abacus, github)
+// Page load: show max(abacus_clicks, github_downloads)
 // ------------------------------------------------------------
 async function init() {
-  // Resolve the real download URL; if it fails, keep the fallback href
-  const url = await resolveDownloadUrl();
-  if (url && btn) btn.href = url;
-
-  // Fetch both counts in parallel; show the larger (never goes down)
   const [abacus, github] = await Promise.all([abacusGet(), githubLifetimeCount()]);
   const total = Math.max(abacus, github);
   animateCount(cntEl, total);
 }
 
 // ------------------------------------------------------------
-// Button click: fire the counter, then let the browser navigate.
-// We DON'T preventDefault — the download still happens as normal.
+// Button click: fire the counter, then let the browser navigate to the bot.
+// We DON'T preventDefault — the navigation to the gate proceeds as normal.
 // The counter increment is fire-and-forget (keepalive handles tab-leave).
 // We also optimistically bump the display so the user sees +1 immediately.
 // ------------------------------------------------------------
@@ -101,11 +90,10 @@ if (btn) {
     const current = parseCurrentCount(cntEl);
     if (current !== null) cntEl.textContent = fmt(current + 1);
 
-    // Fire real increment (returns a promise; we don't await it)
+    // Fire real increment (promise-fire-and-forget; keepalive carries it)
     abacusHit().then(newVal => {
       if (newVal != null) {
         const shown = parseCurrentCount(cntEl) || 0;
-        // If abacus is ahead of our optimistic bump, sync up
         if (newVal > shown) cntEl.textContent = fmt(newVal);
       }
     });
@@ -134,7 +122,6 @@ function animateCount(el, target) {
 function parseCurrentCount(el) {
   if (!el) return null;
   const txt = (el.textContent || '').trim();
-  // Only safe to bump if currently a plain integer (no K/M suffix animation)
   if (/^\d[\d,]*$/.test(txt)) return parseInt(txt.replace(/,/g, ''), 10);
   return null;
 }
