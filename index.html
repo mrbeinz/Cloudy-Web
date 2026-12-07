@@ -58,16 +58,23 @@
         </ol>
 
         <div class="code-box">
-          <label for="code-input" class="code-label">Enter your code</label>
-          <div class="code-row">
-            <input id="code-input" type="text" maxlength="7"
-                   inputmode="latin" autocomplete="off" spellcheck="false"
-                   placeholder="ABCD2X" autocapitalize="characters">
-            <button id="verify-btn" class="modal-btn modal-btn--primary" type="button">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span class="verify-text">Verify</span>
-            </button>
+          <label class="code-label">Enter your 6-character code</label>
+
+          <div class="code-slots" role="group" aria-label="Download code">
+            <input class="code-slot" data-idx="0" type="text" maxlength="1" inputmode="latin" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Character 1">
+            <input class="code-slot" data-idx="1" type="text" maxlength="1" inputmode="latin" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Character 2">
+            <input class="code-slot" data-idx="2" type="text" maxlength="1" inputmode="latin" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Character 3">
+            <span class="code-sep" aria-hidden="true">—</span>
+            <input class="code-slot" data-idx="3" type="text" maxlength="1" inputmode="latin" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Character 4">
+            <input class="code-slot" data-idx="4" type="text" maxlength="1" inputmode="latin" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Character 5">
+            <input class="code-slot" data-idx="5" type="text" maxlength="1" inputmode="latin" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Character 6">
           </div>
+
+          <button id="verify-btn" class="modal-btn modal-btn--primary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="verify-text">Verify &amp; Download</span>
+          </button>
+
           <div id="code-status" class="code-status" aria-live="polite"></div>
         </div>
 
