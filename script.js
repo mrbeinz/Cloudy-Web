@@ -1,6 +1,9 @@
 // ============================================================
-// Magma site — modal verify flow + real click counter + effects
+// Magma site — public download link, click counter, visual fx
 // ============================================================
+// Downloads are public: the Download button just links to the
+// magmaauth Worker, which 302s to the current magma.exe on
+// Cloudflare Pages. No Discord gate, no verify step, no code.
 
 // Public, free, atomic counter service — no auth, no backend.
 // Every call to /hit/<ns>/<key> atomically +1's and returns the new value.
@@ -9,15 +12,8 @@ const COUNTER_KEY = 'downloads';
 const COUNTER_GET = `https://abacus.jasoncameron.dev/get/${COUNTER_NS}/${COUNTER_KEY}`;
 const COUNTER_HIT = `https://abacus.jasoncameron.dev/hit/${COUNTER_NS}/${COUNTER_KEY}`;
 
-// Magma bot API — change this if you move the bot to a different host.
-const BOT_API = 'https://magma-bot.onrender.com';
-
-const cntEl      = document.getElementById('dl-count');
-const btn        = document.getElementById('download-btn');
-const modal      = document.getElementById('verify-modal');
-const codeSlots  = Array.from(document.querySelectorAll('.code-slot'));
-const verifyBtn  = document.getElementById('verify-btn');
-const codeStatus = document.getElementById('code-status');
+const cntEl = document.getElementById('dl-count');
+const btn   = document.getElementById('download-btn');
 
 // ------------------------------------------------------------
 // Abacus click counter (public free counter — atomic +1 per call)
@@ -49,259 +45,25 @@ async function init() {
 }
 
 // ------------------------------------------------------------
-// Modal — open/close + accessibility
-// ------------------------------------------------------------
-function openModal() {
-  if (!modal) return;
-  modal.classList.add('is-open');
-  modal.setAttribute('aria-hidden', 'false');
-  document.body.style.overflow = 'hidden';
-  // Focus trap: first focusable
-  const first = modal.querySelector('.modal-btn, button, a[href]');
-  if (first) setTimeout(() => first.focus(), 100);
-}
-function closeModal() {
-  if (!modal) return;
-  modal.classList.remove('is-open');
-  modal.setAttribute('aria-hidden', 'true');
-  document.body.style.overflow = '';
-  if (btn) btn.focus();
-}
-
-if (modal) {
-  modal.addEventListener('click', (e) => {
-    if (e.target.matches('[data-close], [data-close] *')) closeModal();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
-  });
-}
-
-// ------------------------------------------------------------
-// Download button: open the verify-to-download modal.
-// We DON'T bump the counter here anymore — it fires on verified
-// downloads so the number reflects real completions, not intent.
+// Download button: bump the counter on click, then let the
+// browser follow the link to the Worker. Counter bump uses
+// keepalive so it survives the navigation/download starting.
 // ------------------------------------------------------------
 if (btn) {
   btn.addEventListener('click', () => {
-    openModal();
-    // Focus the first empty slot shortly after the open animation
-    setTimeout(() => {
-      const empty = codeSlots.find(s => !s.value) || codeSlots[0];
-      empty?.focus();
-    }, 180);
-  });
-}
-
-// ------------------------------------------------------------
-// OTP-style code slots — auto-advance, backspace-back, paste
-// ------------------------------------------------------------
-const CODE_ALPHABET = /[23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g;
-
-function normalizeCode(raw) {
-  const upper = (raw || '').toUpperCase();
-  const matches = upper.match(CODE_ALPHABET) || [];
-  return matches.join('').slice(0, 6);
-}
-
-function setStatus(text, kind) {
-  if (!codeStatus) return;
-  codeStatus.textContent = text || '';
-  codeStatus.classList.remove('err', 'ok');
-  if (kind) codeStatus.classList.add(kind);
-}
-
-function readCode() {
-  return codeSlots.map(s => s.value || '').join('').toUpperCase();
-}
-
-function writeCode(code) {
-  const clean = normalizeCode(code).padEnd(6, '\0');
-  codeSlots.forEach((s, i) => {
-    const ch = clean[i];
-    s.value = ch === '\0' ? '' : ch;
-    s.classList.toggle('filled', !!s.value);
-    s.classList.remove('err');
-  });
-}
-
-function clearErrorState() {
-  codeSlots.forEach(s => s.classList.remove('err'));
-}
-
-function flashErrorState() {
-  codeSlots.forEach(s => {
-    s.classList.remove('err');
-    // retrigger animation
-    void s.offsetWidth;
-    s.classList.add('err');
-  });
-}
-
-function focusSlot(i) {
-  if (i < 0 || i >= codeSlots.length) return;
-  codeSlots[i].focus();
-  codeSlots[i].select();
-}
-
-codeSlots.forEach((slot, i) => {
-  // Input event: filter alphabet, auto-advance
-  slot.addEventListener('input', (e) => {
-    clearErrorState();
-    setStatus('');
-    // Mobile keyboards can insert more than one char via input event
-    const typed = normalizeCode(slot.value);
-    if (typed.length === 0) {
-      slot.value = '';
-      slot.classList.remove('filled');
-      return;
-    }
-    if (typed.length === 1) {
-      slot.value = typed;
-      slot.classList.add('filled');
-      if (i < codeSlots.length - 1) focusSlot(i + 1);
-    } else {
-      // Multi-char input — distribute across following slots
-      slot.value = typed[0];
-      slot.classList.add('filled');
-      let j = i + 1;
-      for (let k = 1; k < typed.length && j < codeSlots.length; k++, j++) {
-        codeSlots[j].value = typed[k];
-        codeSlots[j].classList.add('filled');
+    // Optimistically bump the visible count so the user sees
+    // instant feedback even if abacus is slow.
+    const current = parseCurrentCount(cntEl);
+    if (current !== null) cntEl.textContent = fmt(current + 1);
+    // Fire-and-forget +1 — keepalive lets it complete even if
+    // the browser starts the download immediately.
+    abacusHit().then(newVal => {
+      if (newVal != null) {
+        const shown = parseCurrentCount(cntEl) || 0;
+        if (newVal > shown) cntEl.textContent = fmt(newVal);
       }
-      focusSlot(Math.min(j, codeSlots.length - 1));
-    }
-    // Auto-submit when complete
-    if (readCode().length === 6) verifyAndDownload();
+    });
   });
-
-  // Keydown: handle backspace-back, arrow nav
-  slot.addEventListener('keydown', (e) => {
-    if (e.key === 'Backspace') {
-      if (slot.value) {
-        slot.value = '';
-        slot.classList.remove('filled');
-        e.preventDefault();
-        return;
-      }
-      if (i > 0) {
-        e.preventDefault();
-        focusSlot(i - 1);
-        codeSlots[i - 1].value = '';
-        codeSlots[i - 1].classList.remove('filled');
-      }
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      focusSlot(i - 1);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      focusSlot(i + 1);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      verifyAndDownload();
-    } else if (e.key.length === 1 && !CODE_ALPHABET.test(e.key.toUpperCase())) {
-      // Block characters outside the alphabet before they land in the field
-      e.preventDefault();
-    }
-  });
-
-  // Paste: fill all slots from the clipboard
-  slot.addEventListener('paste', (e) => {
-    e.preventDefault();
-    const text = (e.clipboardData || window.clipboardData).getData('text');
-    const code = normalizeCode(text);
-    if (!code) return;
-    writeCode(code);
-    const nextEmpty = codeSlots.findIndex(s => !s.value);
-    focusSlot(nextEmpty === -1 ? codeSlots.length - 1 : nextEmpty);
-    if (code.length === 6) verifyAndDownload();
-  });
-
-  // Focus: select content for easy overwrite
-  slot.addEventListener('focus', () => slot.select());
-});
-
-if (verifyBtn) verifyBtn.addEventListener('click', verifyAndDownload);
-
-// ------------------------------------------------------------
-// Verify the code against the bot API, then stream the download
-// ------------------------------------------------------------
-let _verifying = false;
-
-async function verifyAndDownload() {
-  if (_verifying) return;
-  const code = readCode();
-  if (!code || code.length !== 6) {
-    setStatus('Enter the 6-character code from your DM.', 'err');
-    const firstEmpty = codeSlots.find(s => !s.value);
-    firstEmpty?.focus();
-    return;
-  }
-
-  _verifying = true;
-  verifyBtn.disabled = true;
-  codeSlots.forEach(s => s.disabled = true);
-  const verifyText = verifyBtn.querySelector('.verify-text');
-  if (verifyText) verifyText.textContent = 'Checking…';
-  setStatus('Checking your code…');
-
-  let data;
-  try {
-    const res = await fetch(`${BOT_API}/api/check?code=${encodeURIComponent(code)}`);
-    data = await res.json();
-  } catch (_) {
-    setStatus('Could not reach the Magma server. Try again.', 'err');
-    resetVerifyBtn();
-    return;
-  }
-
-  if (!data.valid) {
-    const reasons = {
-      not_found: 'That code isn\'t recognized. Double-check your DM.',
-      used:      'This code has already been used. Run /download again.',
-      expired:   'This code has expired. Run /download again.',
-      missing_code: 'Enter the 6-character code from your DM.',
-    };
-    setStatus(reasons[data.reason] || 'Code invalid. Try again.', 'err');
-    flashErrorState();
-    resetVerifyBtn();
-    // Clear + focus the first slot so they can try again
-    setTimeout(() => { writeCode(''); focusSlot(0); }, 500);
-    return;
-  }
-
-  // Valid — fire the download via hidden iframe (no page nav)
-  setStatus('✓ Verified — starting download…', 'ok');
-  if (verifyText) verifyText.textContent = 'Downloading';
-
-  // Bump the counter now that a real download is kicking off.
-  const current = parseCurrentCount(cntEl);
-  if (current !== null) cntEl.textContent = fmt(current + 1);
-  abacusHit().then(newVal => {
-    if (newVal != null) {
-      const shown = parseCurrentCount(cntEl) || 0;
-      if (newVal > shown) cntEl.textContent = fmt(newVal);
-    }
-  });
-
-  const frame = document.createElement('iframe');
-  frame.style.display = 'none';
-  frame.src = `${BOT_API}/dl?code=${encodeURIComponent(code)}`;
-  document.body.appendChild(frame);
-
-  setTimeout(() => {
-    setStatus('Download started! Check your browser\'s downloads.', 'ok');
-    resetVerifyBtn();
-    writeCode('');
-  }, 1400);
-}
-
-function resetVerifyBtn() {
-  _verifying = false;
-  if (verifyBtn) verifyBtn.disabled = false;
-  codeSlots.forEach(s => s.disabled = false);
-  const verifyText = verifyBtn?.querySelector('.verify-text');
-  if (verifyText) verifyText.textContent = 'Verify & Download';
 }
 
 // ------------------------------------------------------------
